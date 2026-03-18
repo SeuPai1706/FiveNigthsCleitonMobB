@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>FNAC Mob++ 5.0 ADM</title>
+    <style>
+        * { 
+            box-sizing: border-box; 
+            -webkit-tap-highlight-color: transparent; 
+            touch-action: manipulation; 
+        }
+        body { background: #000; color: #fff; font-family: monospace; margin: 0; padding: 0; width: 100vw; height: 100vh; overflow: hidden; user-select: none; text-align: center; }
+        #game-container { width: 100%; height: 100%; position: relative; background: #000; }
+        
+        .screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; z-index: 100; background: #000; }
+        
+        #fs-btn { position: fixed; top: 10px; right: 10px; z-index: 5000; background: rgba(0,0,0,0.8); border: 2px solid #fff; color: #fff; padding: 15px; font-weight: bold; font-size: 18px; border-radius: 5px; }
+
+        #menu-screen { 
+            background-image: url('menu.png'); background-size: cover; background-position: center; 
+            display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding-left: 5%; 
+        }
+
+        .main-title { 
+            font-size: 90px; 
+            line-height: 0.85; 
+            margin-bottom: 30px; 
+            text-align: left; 
+            font-weight: 900;
+            text-transform: uppercase;
+            text-shadow: 6px 6px 0px #000, -2px -2px 0px #000, 2px -2px 0px #000, -2px 2px 0px #000;
+        }
+
+        .button-stack { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+        .menu-btn { padding: 20px; font-size: 24px; background: rgba(0,0,0,0.8); color: #fff; border: 3px solid #fff; width: 280px; text-align: left; font-weight: bold; }
+        .menu-btn:active { background: #fff; color: #000; }
+        .zerado { border-color: #0f0 !important; color: #0f0 !important; }
+
+        #shop-screen { background: #000; overflow-y: auto; padding: 40px; text-align: left; }
+        #shop-screen h1 { font-size: 60px; margin-bottom: 30px; }
+        .shop-item { border: 2px solid #444; padding: 25px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; border-radius: 12px; font-size: 28px; }
+        .shop-item button { background: #fff; color: #000; border: none; padding: 20px 40px; font-size: 28px; font-weight: bold; border-radius: 8px; }
+        .shop-item button:active { background: #ccc; }
+
+        #credits-screen { background: #000; align-items: center; justify-content: center; padding: 40px; }
+        #credits-screen h1 { font-size: 80px; margin-bottom: 40px; }
+        .credits-list { text-align: left; font-size: 45px; line-height: 1.4; list-style-type: decimal; margin-bottom: 50px; font-weight: bold; }
+
+        #hud { display: grid; grid-template-columns: repeat(2, 1fr); background: #111; padding: 15px; border-bottom: 3px solid #444; z-index: 50; font-size: 22px; }
+        #monitor { flex-grow: 1; position: relative; background: #000; overflow: hidden; }
+        #cam-fundo, #cam-sprite, #cam-mesa { position: absolute; width: 100%; height: 100%; background-size: 100% 100%; }
+        
+        #controls { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; padding: 15px; background: #1a1a1a; z-index: 50; }
+        .control-btn { height: 80px; background: #222; color: #eee; border: 3px solid #444; font-weight: bold; font-size: 24px; border-radius: 10px; }
+        .control-btn:active { background: #444; }
+        #door-btn { background: #400; border-color: #800; }
+        .blink { animation: blink-red 0.4s infinite; }
+        @keyframes blink-red { 0%, 100% { background: #400; } 50% { background: #f00; } }
+
+        #math-ui { 
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); 
+            background: #fff; color: #000; padding: 40px; border: 12px solid #f00; z-index: 200; 
+            width: 90%; max-width: 500px; min-height: 500px; border-radius: 30px;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+        }
+        #math-q { font-size: 80px; margin-bottom: 30px; font-weight: bold; }
+        #math-a { font-size: 60px; width: 100%; max-width: 300px; text-align: center; margin-bottom: 30px; border: 6px solid #000; border-radius: 15px; }
+        .ok-btn { width: 100%; max-width: 300px; height: 100px; background: #000; color: #fff; font-size: 40px; font-weight: bold; border-radius: 15px; }
+
+        #jumpscare-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 5000; background: #000; display: flex; align-items: center; justify-content: center; }
+        .hidden { display: none !important; }
+        .shake { animation: shake-anim 0.05s infinite; }
+        @keyframes shake-anim { 0% { transform: translate(4px, 4px); } 50% { transform: translate(-5px, -4px); } 100% { transform: translate(4px, 5px); } }
+    </style>
+</head>
+<body onclick="tocarLobby()">
+    <audio id="audio-lobby" src="lobby.mp3" loop></audio>
+    <audio id="audio-trilha" src="musica_tensa.mp3" loop></audio>
+    <audio id="audio-jumpscare" src="gritos.mp3"></audio>
+
+    <div id="game-container">
+        <button id="fs-btn" onclick="toggleFS()">Fullscreen: OFF</button>
+        <div id="jumpscare-container" class="hidden"><img src="cleiton_jumpscare.png" style="width:100%; height:100%; object-fit:cover;"></div>
+
+        <div id="menu-screen" class="screen">
+            <h1 class="main-title">Five<br>Nights<br>At<br>Cleiton</h1>
+            <div id="main-btns" class="button-stack">
+                <button class="menu-btn" onclick="mostrarDif()">JOGAR</button>
+                <button class="menu-btn" onclick="openShop()">LOJA TECH</button>
+                <button class="menu-btn" onclick="abrirCred()">CRÉDITOS</button>
+            </div>
+            <div id="diff-btns" class="button-stack hidden">
+                <button id="btn-facil" class="menu-btn" onclick="setupGame('facil')">FÁCIL</button>
+                <button id="btn-normal" class="menu-btn" onclick="setupGame('normal')">NORMAL</button>
+                <button id="btn-dificil" class="menu-btn" onclick="setupGame('dificil')">DIFÍCIL</button>
+                <button id="btn-hardcore" class="menu-btn hidden" style="color:red; border-color:red;" onclick="setupGame('hardcore')">HARDCORE</button>
+                <button class="menu-btn" style="font-size:18px; width:140px;" onclick="voltarMain()">VOLTAR</button>
+            </div>
+        </div>
+
+        <div id="shop-screen" class="screen hidden">
+            <h1>LOJA TECH (SC: <span id="sc-val">0</span>)</h1>
+            <div id="shop-list">
+                <div class="shop-item"><span>Sensor aprimorado</span> <button id="btn-shop-sensor" onclick="buy(10, 'sensor')">10 SC</button></div>
+                <div class="shop-item"><span>Bateria extra</span> <button id="btn-shop-bateria" onclick="buy(25, 'bateria')">25 SC</button></div>
+                <div class="shop-item"><span>Chip de economia</span> <button id="btn-shop-chip" onclick="buy(50, 'chip')">50 SC</button></div>
+                <div class="shop-item"><span>Modo Hardcore</span> <button id="btn-shop-hardcore" onclick="buy(50, 'hardcore')">50 SC</button></div>
+                <div class="shop-item"><span>Rastreador GPS</span> <button id="btn-shop-rastreador" onclick="buy(100, 'rastreador')">100 SC</button></div>
+            </div>
+            <button class="menu-btn" style="align-self: center; margin-top: 30px; text-align:center;" onclick="closeShop()">VOLTAR AO MENU</button>
+        </div>
+
+        <div id="credits-screen" class="screen hidden">
+            <h1>DESENVOLVEDORES</h1>
+            <ol class="credits-list">
+                <li>Pedro Hostim</li><li>Lucas Piva</li><li>Davi Lucas</li>
+                <li>Jhoxan Bolaños</li><li>Prof Cleiton Sá</li><li>7º Ano B</li>
+            </ol>
+            <button class="menu-btn" style="text-align:center;" onclick="fecharCred()">VOLTAR</button>
+        </div>
+
+        <div id="transition-screen" class="screen hidden" style="justify-content:center; align-items:center;">
+            <h1 id="trans-text" style="font-size: 100px;">NOITE 1</h1>
+            <button class="menu-btn" onclick="startNight()" style="text-align:center; width: auto; padding: 40px 80px; font-size: 50px;">INICIAR</button>
+        </div>
+
+        <div id="game-ui" class="screen hidden">
+            <div id="hud">
+                <div>⚡ ENERGIA: <span id="energy-val">100</span>%</div>
+                <div>🌙 NOITE <span id="night-val">1</span></div>
+                <div>⏰ HORÁRIO: <span id="clock-val">12</span> AM</div>
+                <div id="tracker-ui" class="hidden" style="grid-column: span 2; font-size:20px; color:#0f0;">LOCALIZAÇÃO: <span id="pos-text">---</span></div>
+            </div>
+            <div id="monitor">
+                <div id="cam-fundo"></div><div id="cam-sprite"></div><div id="cam-mesa"></div>
+                <div id="math-ui" class="hidden">
+                    <p id="math-q"></p>
+                    <input type="number" id="math-a" inputmode="numeric">
+                    <button class="ok-btn" onclick="checkMath()">CONFIRMAR</button>
+                </div>
+            </div>
+            <div id="controls">
+                <button class="control-btn" onclick="changeCam('corredor_fundo')">CÂMERA 01</button>
+                <button class="control-btn" onclick="changeCam('lab_fundo')">CÂMERA 02</button>
+                <button class="control-btn" onclick="changeCam('biblioteca_fundo')">CÂMERA 03</button>
+                <button id="door-btn" class="control-btn" onclick="openDoor()">PORTA</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let energy, clock, curNight = 1, curDiff, active = false, pos = 0, door = false, ans = null, savedQ = null;
+        let sc = parseInt(sessionStorage.getItem('sc') || "0");
+        let moveTimer, clockTimer, jumpscareTimer;
+        const roomNames = ["INÍCIO", "CORREDOR", "LABORATÓRIO", "BIBLIOTECA", "NA PORTA!"];
+        const times = { 'facil': 14000, 'normal': 11000, 'dificil': 8000, 'hardcore': 5000 };
+
+        function toggleFS() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(e => console.log(e));
+                document.getElementById('fs-btn').innerText = "Fullscreen: ON";
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                    document.getElementById('fs-btn').innerText = "Fullscreen: OFF";
+                }
+            }
+        }
+        function forceFS() { if (!document.fullscreenElement) toggleFS(); }
+        function tocarLobby() { const l = document.getElementById('audio-lobby'); if (l.paused && !active) { l.volume=0.4; l.play(); } }
+        
+        function mostrarDif() { 
+            forceFS();
+            document.getElementById('main-btns').classList.add('hidden'); 
+            document.getElementById('diff-btns').classList.remove('hidden');
+            if(sessionStorage.getItem('buy_hardcore')) document.getElementById('btn-hardcore').classList.remove('hidden');
+            ['facil','normal','dificil','hardcore'].forEach(d => { if(sessionStorage.getItem('zerou_'+d)) document.getElementById('btn-'+d).classList.add('zerado'); });
+        }
+
+        function openShop() {
+            document.getElementById('sc-val').innerText = sc;
+            document.getElementById('menu-screen').classList.add('hidden');
+            document.getElementById('shop-screen').classList.remove('hidden');
+            ["sensor","bateria","chip","hardcore","rastreador"].forEach(i => { if(sessionStorage.getItem('buy_'+i)) document.getElementById('btn-shop-'+i).classList.add('hidden'); });
+        }
+        function closeShop() { document.getElementById('shop-screen').classList.add('hidden'); document.getElementById('menu-screen').classList.remove('hidden'); }
+        function buy(v, i) { if(sc >= v) { sc -= v; sessionStorage.setItem('sc', sc); sessionStorage.setItem('buy_'+i, 'true'); openShop(); } else { alert("SALDO INSUFICIENTE!"); } }
+
+        function voltarMain() { document.getElementById('diff-btns').classList.add('hidden'); document.getElementById('main-btns').classList.remove('hidden'); }
+        function abrirCred() { document.getElementById('menu-screen').classList.add('hidden'); document.getElementById('credits-screen').classList.remove('hidden'); }
+        function fecharCred() { document.getElementById('credits-screen').classList.add('hidden'); document.getElementById('menu-screen').classList.remove('hidden'); }
+        
+        function setupGame(d) { active = true; curNight = 1; curDiff = d; document.getElementById('audio-lobby').pause(); document.getElementById('menu-screen').classList.add('hidden'); document.getElementById('trans-text').innerText = "NOITE 1"; document.getElementById('transition-screen').classList.remove('hidden'); }
+        
+        function startNight() { 
+            forceFS();
+            document.getElementById('transition-screen').classList.add('hidden'); 
+            document.getElementById('game-ui').classList.remove('hidden'); 
+            energy = sessionStorage.getItem('buy_bateria') ? 120 : 100;
+            clock = 12; pos = 0; 
+            document.getElementById('audio-trilha').play(); 
+            if(sessionStorage.getItem('buy_rastreador')) document.getElementById('tracker-ui').classList.remove('hidden');
+            update(); startClock(); planMove(); 
+        }
+
+        function openDoor() { if(door || !active) return; genMath(); document.getElementById('math-q').innerText = savedQ; document.getElementById('math-ui').classList.remove('hidden'); document.getElementById('math-a').focus(); }
+        
+        function genMath() {
+            let n1, n2;
+            switch(curNight) {
+                case 1:
+                    n1 = Math.floor(Math.random()*101); n2 = Math.floor(Math.random()*101); savedQ = n1+"+"+n2; ans = n1+n2;
+                    break;
+                case 2:
+                    n1 = Math.floor(Math.random()*101); n2 = Math.floor(Math.random()*(n1+1)); savedQ = n1+"-"+n2; ans = n1-n2;
+                    break;
+                case 3:
+                    n1 = Math.floor(Math.random()*11); n2 = Math.floor(Math.random()*11); savedQ = n1+"x"+n2; ans = n1*n2;
+                    break;
+                case 4:
+                    ans = Math.floor(Math.random()*10)+1; n2 = Math.floor(Math.random()*10)+1; n1 = ans*n2; savedQ = n1+"/"+n2;
+                    break;
+                case 5:
+                    n1 = Math.floor(Math.random()*11); savedQ = n1+"²"; ans = n1*n1;
+                    break;
+                default:
+                    ans = Math.floor(Math.random()*11); n1 = ans*ans; savedQ = "√"+n1;
+                    break;
+            }
+        }
+
+        function checkMath() {
+            let val = parseInt(document.getElementById('math-a').value);
+            if(val === 9999) { sc += 9999; sessionStorage.setItem('sc', sc); location.reload(); return; }
+            if(val >= 1701 && val <= 1706) { 
+                curNight = val-1700; 
+                document.getElementById('math-ui').classList.add('hidden'); 
+                document.getElementById('trans-text').innerText = "NOITE "+curNight; 
+                document.getElementById('game-ui').classList.add('hidden'); 
+                document.getElementById('transition-screen').classList.remove('hidden'); 
+                return; 
+            }
+            if(val === 2012) { winNight(true); return; }
+
+            if(val === ans) {
+                door = true; document.getElementById('math-ui').classList.add('hidden');
+                document.getElementById('door-btn').innerText = "FECHADA";
+                energy -= sessionStorage.getItem('buy_chip') ? 5 : 10;
+                if(pos >= 4) { clearTimeout(jumpscareTimer); document.getElementById('door-btn').classList.remove('blink'); pos = 0; planMove(); }
+                setTimeout(() => { door = false; document.getElementById('door-btn').innerText = "PORTA"; }, 5000);
+            } else { document.getElementById('math-ui').classList.add('hidden'); }
+            document.getElementById('math-a').value = ""; update();
+        }
+
+        function triggerJumpscare() { 
+            active = false; clearInterval(clockTimer); clearTimeout(moveTimer);
+            document.getElementById('audio-trilha').pause(); document.getElementById('audio-jumpscare').play(); 
+            document.getElementById('jumpscare-container').classList.remove('hidden'); document.getElementById('game-container').classList.add('shake'); 
+            setTimeout(() => location.reload(), 2500); 
+        }
+        
+        function changeCam(r) { 
+            if(!active) return; energy -= 1;
+            document.getElementById('cam-fundo').style.backgroundImage = `url('${r}.png')`; 
+            let base = r.replace('_fundo', '');
+            let h = (base === 'corredor' && pos===1) || (base === 'lab' && pos===2) || (base === 'biblioteca' && pos===3);
+            document.getElementById('cam-sprite').style.backgroundImage = h ? "url('cleiton.png')" : "none";
+            document.getElementById('cam-mesa').style.backgroundImage = (base === 'lab') ? "url('mesa.png')" : "none";
+            update(); if(energy <= 0) triggerJumpscare(); 
+        }
+
+        function startClock() { clockTimer = setInterval(() => { if(!active) return; clock++; if(clock > 12) clock = 1; if(clock === 6) winNight(); update(); }, 30000); }
+        function planMove() { if(active) moveTimer = setTimeout(moveCleiton, times[curDiff]); }
+
+        function moveCleiton() {
+            if(!active) return;
+            pos++;
+            if(pos >= 4) {
+                let alertTime = sessionStorage.getItem('buy_sensor') ? 7000 : 4000;
+                setTimeout(() => { if(active && pos>=4) document.getElementById('door-btn').classList.add('blink'); }, Math.max(times[curDiff]-alertTime, 0));
+                jumpscareTimer = setTimeout(triggerJumpscare, times[curDiff]);
+            } else { planMove(); }
+            if(sessionStorage.getItem('buy_rastreador')) document.getElementById('pos-text').innerText = roomNames[pos];
+        }
+
+        function update() { document.getElementById('energy-val').innerText = energy; document.getElementById('clock-val').innerText = clock; document.getElementById('night-val').innerText = curNight; }
+        
+        function winNight(isCheat = false) { 
+            active = false; clearInterval(clockTimer); clearTimeout(moveTimer);
+            let reward = 0;
+            switch(curDiff) {
+                case 'facil': reward = 10; break;
+                case 'normal': reward = 25; break;
+                case 'dificil': reward = 50; break;
+                case 'hardcore': reward = 100; break;
+            }
+
+            if(curNight >= 6 || isCheat) { 
+                sc += reward; 
+                sessionStorage.setItem('sc', sc); 
+                sessionStorage.setItem('zerou_' + curDiff, 'true'); 
+                alert("SOBREVIVEU!"); 
+                location.reload(); 
+            }
+            else { 
+                curNight++; 
+                document.getElementById('game-ui').classList.add('hidden'); 
+                document.getElementById('trans-text').innerText = "NOITE " + curNight; 
+                document.getElementById('transition-screen').classList.remove('hidden'); 
+            }
+        }
+    </script>
+</body>
+</html>
